@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comfort Vibes Analyser — BS 6472 / HSE WBV</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#30363d;
+  --accent:#58a6ff;--accent2:#3fb950;--accent3:#f78166;--accent4:#d2a679;
+  --text:#e6edf3;--muted:#7d8590;--ch1:#58a6ff;--ch2:#3fb950;--ch3:#d2a679;
+  --wb:#58a6ff;--wm:#e879f9;--wd:#3fb950;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:14px;min-height:100vh;padding:28px 24px 80px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:18px;margin-bottom:28px}
+.header-left{display:flex;align-items:baseline;gap:20px}
+header h1{font-family:'IBM Plex Mono',monospace;font-size:1.3rem;font-weight:600;letter-spacing:-0.02em;color:var(--accent)}
+header span{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--muted)}
+.header-logo img{height:36px;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px 24px}
+.card-title{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:14px}
+/* Tabs */
+.tab-bar{display:flex;gap:4px;border-bottom:1px solid var(--border)}
+.tab-btn{font-family:'IBM Plex Mono',monospace;font-size:.78rem;font-weight:600;padding:8px 18px;border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;background:var(--surface2);color:var(--muted);transition:color .2s;position:relative;top:1px}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{background:var(--surface);color:var(--accent);border-color:var(--border);border-bottom-color:var(--surface)}
+.tab-btn.has-data::after{content:'●';font-size:.5rem;color:var(--accent2);margin-left:6px;vertical-align:middle}
+.tab-panel{display:none;padding-top:14px}.tab-panel.active{display:block}
+/* Drop zones */
+.drop-zone{border:2px dashed var(--border);border-radius:6px;padding:14px 12px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;position:relative}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(88,166,255,.05)}
+.drop-zone.loaded{border-color:var(--accent2);border-style:solid}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop-zone .dz-icon{font-size:1.2rem;margin-bottom:4px}
+.drop-zone .dz-label{font-size:.74rem;color:var(--muted)}
+.drop-zone .dz-loaded{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--accent2);margin-top:4px;display:none}
+/* Exposure rows */
+.exp-group{display:flex;flex-direction:column;gap:7px}
+.exp-row{display:flex;align-items:center;gap:8px}
+.exp-row label{font-family:'IBM Plex Mono',monospace;font-size:.76rem;color:var(--muted);width:28px;flex-shrink:0}
+.exp-row input[type=number]{background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:.84rem;padding:5px 9px;width:88px;outline:none;transition:border-color .2s}
+.exp-row input:focus{border-color:var(--accent)}
+.exp-row .exp-unit{font-size:.7rem;color:var(--muted);width:26px}
+.exp-row .exp-sec{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--accent);min-width:64px}
+/* Weighting selector */
+.w-select-row{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px}
+.w-select-row label{font-family:'IBM Plex Mono',monospace;font-size:.76rem;color:var(--muted);white-space:nowrap}
+.w-radio-group{display:flex;gap:12px}
+.w-radio{display:flex;align-items:center;gap:6px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:.8rem}
+.w-radio input[type=radio]{accent-color:var(--accent);cursor:pointer}
+.w-radio.wb{color:var(--wb)} .w-radio.wm{color:var(--wm)}
+/* Run */
+#runBtn{display:block;width:100%;background:var(--accent);color:#0d1117;border:none;border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:.9rem;font-weight:600;padding:11px;cursor:pointer;letter-spacing:.04em;transition:opacity .2s;margin-top:8px}
+#runBtn:hover{opacity:.88} #runBtn:disabled{opacity:.3;cursor:not-allowed}
+/* Results */
+#results{display:none}
+.metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.metric-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:13px 15px;border-top:3px solid var(--border)}
+.metric-card.ch1{border-top-color:var(--ch1)} .metric-card.ch2{border-top-color:var(--ch2)} .metric-card.ch3{border-top-color:var(--ch3)}
+.metric-label{font-family:'IBM Plex Mono',monospace;font-size:.67rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+.metric-value{font-family:'IBM Plex Mono',monospace;font-size:1.15rem;font-weight:600;color:var(--text)}
+.metric-unit{font-size:.65rem;color:var(--muted);margin-left:3px}
+/* Generic result table */
+.res-grid{display:grid;gap:0;margin-bottom:4px}
+.res-cell{padding:7px 12px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:.78rem}
+.res-cell.hdr{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:2px solid var(--border)}
+.res-cell.exp-lbl{color:var(--muted);font-size:.72rem}
+.res-cell.ok{color:var(--accent2)} .res-cell.eav{color:var(--accent4)} .res-cell.elv{color:var(--accent3)}
+.res-cell.flag-low{color:var(--accent2)} .res-cell.flag-mid{color:var(--accent4)} .res-cell.flag-high{color:var(--accent3)}
+/* PPV */
+.ppv-grid{display:grid;grid-template-columns:auto repeat(4,1fr);gap:0}
+.ppv-cell{padding:7px 12px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:.78rem}
+.ppv-cell.hdr{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:2px solid var(--border)}
+.ppv-cell.ch1{color:var(--ch1)} .ppv-cell.ch2{color:var(--ch2)} .ppv-cell.ch3{color:var(--ch3)}
+/* Status */
+#status{font-family:'IBM Plex Mono',monospace;font-size:.73rem;color:var(--muted);margin-top:8px;min-height:18px}
+#status.err{color:var(--accent3)} #status.ok{color:var(--accent2)}
+.info-box{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.25);border-radius:6px;padding:11px 15px;font-size:.74rem;color:var(--muted);line-height:1.6}
+.info-box strong{color:var(--accent);font-weight:600}
+hr{border:none;border-top:1px solid var(--border);margin:18px 0}
+.section-head{font-family:'IBM Plex Mono',monospace;font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px 22px;margin-bottom:16px}
+.chart-title{font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:12px}
+.loc-selector{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.loc-selector label{font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--muted)}
+.loc-selector select{background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:.82rem;padding:6px 12px;outline:none;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <h1>⟁ Comfort Vibes Analyser</h1>
+    <span>BS 6472-1 · ISO 2631-1/2 · HSE WBV Regs 2005 · Metrics: VDV · A(8) · PPV</span>
+  </div>
+  <div class="header-logo"><img src="data:image/gif;base64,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" alt="Ramboll"></div>
+</header>
+<div class="grid">
+  <!-- Location tabs -->
+  <div class="card">
+    <div class="card-title">Measurement Locations</div>
+    <div class="tab-bar" id="tabBar"></div>
+    <div id="tabPanels"></div>
+  </div>
+
+  <!-- Settings + run -->
+  <div class="card">
+    <div class="card-title">Exposure Times &amp; Settings</div>
+
+    <!-- A(8) vertical weighting selector -->
+    <div class="w-select-row">
+      <label>A(8) vertical weighting:</label>
+      <div class="w-radio-group">
+        <label class="w-radio wb">
+          <input type="radio" name="a8vert" value="Wb" checked> Wb <span style="color:var(--muted);font-size:.68rem">(BS 6472 / BS 6841)</span>
+        </label>
+        <label class="w-radio wm">
+          <input type="radio" name="a8vert" value="Wm"> Wm <span style="color:var(--muted);font-size:.68rem">(ISO 2631-2)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Wb / Wd filter variant selector -->
+    <div class="w-select-row">
+      <label>Wb &amp; Wd filter values:</label>
+      <div class="w-radio-group">
+        <label class="w-radio" style="color:var(--text)">
+          <input type="radio" name="wbwdVariant" value="asym" checked onchange="updateWbWd()">
+          Asymptotic <span style="color:var(--muted);font-size:.68rem">(design approx, Table 3 top)</span>
+        </label>
+        <label class="w-radio" style="color:var(--text)">
+          <input type="radio" name="wbwdVariant" value="theo" onchange="updateWbWd()">
+          Theoretical <span style="color:var(--muted);font-size:.68rem">(band-limited, Table 3 bottom)</span>
+        </label>
+      </div>
+    </div>
+
+    <div style="font-size:.75rem;color:var(--muted);margin-bottom:10px">
+      Exposure times — shared for VDV &amp; A(8) — enter in <strong style="color:var(--text)">minutes</strong>:
+    </div>
+    <div class="exp-group" id="expGroup" style="margin-bottom:16px"></div>
+    <button id="runBtn" onclick="runAnalysis()" disabled>Run Analysis</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<div class="info-box" style="margin-bottom:16px">
+  <strong>BS 6472-1 VDV:</strong> Vertical→Wb (BS 6841) · Horizontal→Wd (BS 6841) · VDV = [∫a<sub>W</sub>(t)⁴ dt]<sup>0.25</sup> · eVDV = 1.4 × a<sub>W,RMS</sub> × T<sup>0.25</sup> &nbsp;|&nbsp;
+  <strong>HSE A(8):</strong> Vertical→Wb or Wm (user choice) · Horizontal→Wd · A(8) = a<sub>W,RMS</sub> × √(T/8h) · EAV = 0.5 m/s² · ELV = 1.15 m/s²
+</div>
+
+<!-- RESULTS -->
+<div id="results">
+  <hr>
+
+  <!-- BS 6472 VDV -->
+  <div class="section-head">BS 6472-1 — eVDV Assessment (Workshops — limits ×4)</div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Wb/Wd Weighted a<sub>RMS</sub> — time-averaged over measurement period</div>
+    <div class="metric-grid" id="armsGridBS"></div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 8px">
+      eVDV (m/s<sup>1.75</sup>) = 1.4 × a<sub>W,RMS</sub> × T<sup>0.25</sup> — Workshop limits (×4 residential)
+    </div>
+    <div class="res-grid" id="evdvGrid" style="grid-template-columns:auto repeat(3,1fr)"></div>
+    <div class="info-box" style="margin-top:12px;font-size:.72rem">
+      <strong>Workshop limits</strong> (BS 6472-1 Table 1 × 4 for 16 h day) —
+      Low probability of adverse comment: <strong style="color:var(--accent2)">Z &lt;0.8 · X/Y &lt;1.6</strong> m/s<sup>1.75</sup> ·
+      Adverse comment possible: <strong style="color:var(--accent4)">Z 0.8–3.2 · X/Y 1.6–6.4</strong> ·
+      Distinct adverse comment: <strong style="color:var(--accent3)">Z &gt;3.2 · X/Y &gt;6.4</strong>
+    </div>
+  </div>
+
+  <!-- HSE A(8) -->
+  <div class="section-head">HSE Control of Vibration at Work Regs 2005 — A(8)</div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title" id="a8CardTitle">Weighted a<sub>RMS</sub> — time-averaged over measurement period</div>
+    <div class="metric-grid" id="armsGridHSE"></div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 8px">
+      A(8) (m/s²) = a<sub>W,RMS</sub> × √(T<sub>e</sub> / 8h) — per channel
+    </div>
+    <div class="res-grid" id="a8Grid" style="grid-template-columns:auto repeat(3,1fr)"></div>
+    <div class="info-box" style="margin-top:12px;font-size:.72rem">
+      <strong style="color:var(--accent2)">EAV = 0.5 m/s²</strong> — action required (health surveillance, training, control measures) ·
+      <strong style="color:var(--accent3)">ELV = 1.15 m/s²</strong> — must not be exceeded
+    </div>
+  </div>
+
+  <!-- PPV -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">PPV Statistics — all records (mm/s)</div>
+    <div class="ppv-grid" id="ppvGrid"></div>
+    <div id="ppvNote" style="display:none;font-size:.72rem;color:var(--muted);margin-top:8px;font-family:'IBM Plex Mono',monospace">
+      P95 = 95th percentile · All values in mm/s
+    </div>
+  </div>
+
+  <!-- PLOTS -->
+  <hr>
+  <div class="section-head">Time-Series Plots</div>
+  <div class="loc-selector">
+    <label>Display location:</label>
+    <select id="plotLocSel" onchange="renderPlots(parseInt(this.value))"></select>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--muted)" id="plotLocInfo"></span>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-title">Weighted Acceleration per 1s record
+      — Ch1 vertical: Wb <span style="color:var(--wb)">(blue)</span> &amp; Wm <span style="color:var(--wm)">(purple)</span>
+      · Ch2/Ch3 horizontal: Wd <span style="color:var(--ch2)">(green)</span>/<span style="color:var(--ch3)">(amber)</span>
+      · dashed = time-averaged RMS
+    </div>
+    <canvas id="chartArms" height="130"></canvas>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-title">PPV — Peak Particle Velocity per 1s record (mm/s)</div>
+    <canvas id="chartPpv" height="100"></canvas>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-title">
+      Frequency Weighting Filters (1–100 Hz, 1/3-octave) —
+      <span style="color:var(--wb)">Wb</span> BS 6841:1987 vertical ·
+      <span style="color:var(--wd)">Wd</span> BS 6841:1987 horizontal ·
+      <span style="color:var(--wm)">Wm</span> ISO 2631-2:2003 (all directions)
+    </div>
+    <canvas id="chartWeights" height="120"></canvas>
+  </div>
+</div>
+
+<script>
+// ─── WEIGHTING CONSTANTS (from standards) ─────────────────────────────────
+const BANDS = [1,1.25,1.6,2,2.5,3.15,4,5,6.3,8,10,12.5,16,20,25,31.5,40,50,63,80,100];
+const N = BANDS.length; // 21
+
+// Wb — two variants from BS 6841:1987 Table 3
+// Asymptotic (design approximation, top number in Table 3)
+const Wb_asym = [0.400,0.400,0.400,0.400,0.500,0.630,0.800,1.000,1.000,
+                 1.000,1.000,1.000,1.000,0.800,0.640,0.508,0.400,0.320,
+                 0.254,0.200,0.160];
+// Theoretical (band-limited filter response, bottom number in Table 3;
+//   1-80 Hz from BS 6472-1:2008 Table C.1, 100 Hz estimated from rolloff)
+const Wb_theo = [0.3853,0.3864,0.3916,0.4168,0.4960,0.6653,0.8850,1.0260,1.0554,
+                 1.0260,0.9745,0.9042,0.8144,0.7088,0.5973,0.4906,0.3950,0.3118,
+                 0.2389,0.1734,0.1131];
+
+// Wd — two variants from BS 6841:1987 Table 3
+// Asymptotic (design approximation, top number)
+const Wd_asym = [1.000,1.000,1.000,1.000,0.800,0.635,0.500,0.400,0.317,
+                 0.250,0.200,0.160,0.125,0.100,0.080,0.063,0.050,0.040,
+                 0.032,0.025,0.020];
+// Theoretical (band-limited filter response, bottom number)
+const Wd_theo = [1.0110,1.0080,0.9680,0.8900,0.7760,0.6420,0.5120,0.4090,0.3230,
+                 0.2530,0.2020,0.1610,0.1250,0.1000,0.0800,0.0630,0.0490,0.0390,
+                 0.0300,0.0210,0.0141];
+
+// Active arrays — set by user selection, default = asymptotic
+let Wb = Wb_asym.slice();
+let Wd = Wd_asym.slice();
+
+function getWbWdVariant(){ return document.querySelector('input[name="wbwdVariant"]:checked')?.value || 'asym'; }
+function updateWbWd(){
+  const v=getWbWdVariant();
+  Wb = v==='asym' ? Wb_asym.slice() : Wb_theo.slice();
+  Wd = v==='asym' ? Wd_asym.slice() : Wd_theo.slice();
+  // Redraw weighting chart with new values
+  if(chartRefs['chartWeights']){chartRefs['chartWeights'].destroy();delete chartRefs['chartWeights'];}
+}
+
+// Wm — ISO 2631-2:2003 Table A.1 (nominal 1/3-oct, 1-100 Hz, band-limited 1-80 Hz)
+const Wm = [0.833,0.907,0.934,0.932,0.910,0.872,0.818,0.750,0.669,0.582,0.494,
+            0.411,0.337,0.274,0.220,0.176,0.140,0.109,0.0834,0.0604,0.0401];
+
+const HSE_EAV = 0.5, HSE_ELV = 1.15;
+const NUM_LOCS = 4;
+const locData = Array(NUM_LOCS).fill(null).map(()=>({rms:null,ppv:null}));
+let activeTab = 0;
+const chartRefs = {};
+
+// ─── BUILD UI ─────────────────────────────────────────────────────────────
+(function buildUI(){
+  // Tab bar & panels
+  const bar = document.getElementById('tabBar');
+  const panels = document.getElementById('tabPanels');
+  for(let i=0;i<NUM_LOCS;i++){
+    bar.innerHTML += `<button class="tab-btn${i===0?' active':''}" onclick="switchTab(${i})" id="tabBtn${i}">Loc ${i+1}</button>`;
+    panels.innerHTML += `
+    <div class="tab-panel${i===0?' active':''}" id="tabPanel${i}">
+      <div style="margin-bottom:10px">
+        <div style="font-size:.74rem;color:var(--muted);margin-bottom:5px">RMS velocity file (Buffer_RMS.xlsx)</div>
+        <div class="drop-zone" id="rmsZone${i}">
+          <input type="file" id="rmsFile${i}" accept=".xlsx,.xls" onchange="handleFile('rms',${i},this)">
+          <div class="dz-icon">📂</div><div class="dz-label">Click or drag RMS file</div>
+          <div class="dz-loaded" id="rmsLoaded${i}"></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:.74rem;color:var(--muted);margin-bottom:5px">PPV file (Buffer_PPV.xlsx)</div>
+        <div class="drop-zone" id="ppvZone${i}">
+          <input type="file" id="ppvFile${i}" accept=".xlsx,.xls" onchange="handleFile('ppv',${i},this)">
+          <div class="dz-icon">📂</div><div class="dz-label">Click or drag PPV file</div>
+          <div class="dz-loaded" id="ppvLoaded${i}"></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  // Plot location selector
+  const sel = document.getElementById('plotLocSel');
+  for(let i=0;i<NUM_LOCS;i++) sel.innerHTML += `<option value="${i}">Location ${i+1}</option>`;
+
+  // Exposure rows T1-T4
+  const defaults = [60,480,960,1440];
+  const eg = document.getElementById('expGroup');
+  for(let i=1;i<=4;i++){
+    eg.innerHTML += `<div class="exp-row">
+      <label>T${i}</label>
+      <input type="number" id="t${i}" value="${defaults[i-1]}" min="0.1" step="0.1" oninput="updateTimeLabels()">
+      <span class="exp-unit">min</span>
+      <span class="exp-sec" id="t${i}s"></span>
+    </div>`;
+  }
+  updateTimeLabels();
+})();
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────
+function switchTab(idx){
+  activeTab=idx;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+  checkReady();
+  const loc=locData[idx];
+  if(loc&&loc.rms&&loc.ppv) runAnalysis();
+  else{document.getElementById('results').style.display='none';setStatus('');}
+}
+function setStatus(m,c=''){const el=document.getElementById('status');el.textContent=m;el.className=c;}
+function updateTimeLabels(){
+  for(let i=1;i<=4;i++){
+    const m=parseFloat(document.getElementById('t'+i).value)||0;
+    document.getElementById('t'+i+'s').textContent=m>0?`${Math.round(m*60).toLocaleString()} s`:'';
+  }
+}
+function getTimes(){return [1,2,3,4].map(i=>parseFloat(document.getElementById('t'+i).value)*60);}
+function fmtExp(s){const m=s/60;return m<60?`${Math.round(m)} min`:`${(m/60).toFixed(2)} h`;}
+function getA8Weighting(){return document.querySelector('input[name="a8vert"]:checked').value;}
+
+// Time-averaged RMS over all records (not median)
+function rmsAll(arr){return Math.sqrt(arr.reduce((s,v)=>s+v*v,0)/arr.length);}
+function percentile(arr,p){const s=[...arr].sort((a,b)=>a-b);const idx=(p/100)*(s.length-1);const lo=Math.floor(idx),hi=Math.ceil(idx);return s[lo]+(s[hi]-s[lo])*(idx-lo);}
+function median(arr){const s=[...arr].sort((a,b)=>a-b);const m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+
+function checkReady(){
+  const loc=locData[activeTab];
+  document.getElementById('runBtn').disabled=!(loc&&loc.rms&&loc.ppv);
+}
+
+// ─── FILE PARSING ─────────────────────────────────────────────────────────
+function handleFile(type,locIdx,input){
+  const file=input.files[0]; if(!file)return;
+  setStatus(`Reading ${file.name}…`);
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      if(type==='rms'){
+        locData[locIdx].rms=parseRMS(raw);
+        const el=document.getElementById(`rmsLoaded${locIdx}`);
+        el.textContent=`✓ ${file.name} (${locData[locIdx].rms.length} records)`;
+        el.style.display='block';
+        document.getElementById(`rmsZone${locIdx}`).classList.add('loaded');
+        setStatus(`RMS loaded: ${locData[locIdx].rms.length} records`,'ok');
+      }else{
+        locData[locIdx].ppv=parsePPV(raw);
+        const el=document.getElementById(`ppvLoaded${locIdx}`);
+        el.textContent=`✓ ${file.name} (${locData[locIdx].ppv.ch1.length} records)`;
+        el.style.display='block';
+        document.getElementById(`ppvZone${locIdx}`).classList.add('loaded');
+        setStatus(`PPV loaded: ${locData[locIdx].ppv.ch1.length} records`,'ok');
+      }
+      const loc=locData[locIdx];
+      const hasBoth=loc.rms&&loc.ppv;
+      document.getElementById(`tabBtn${locIdx}`).classList.toggle('has-data',!!hasBoth);
+      checkReady();
+      if(locIdx===activeTab&&hasBoth) runAnalysis();
+    }catch(err){setStatus(`Error: ${err.message}`,'err');console.error(err);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function parseRMS(raw){
+  return raw.slice(6).filter(r=>r[0]!=null).map(r=>({
+    ch1:BANDS.map((_,i)=>Math.abs(parseFloat(r[2+i])||0)),
+    ch2:BANDS.map((_,i)=>Math.abs(parseFloat(r[23+i])||0)),
+    ch3:BANDS.map((_,i)=>Math.abs(parseFloat(r[44+i])||0)),
+  }));
+}
+function parsePPV(raw){
+  const d=raw.slice(5).filter(r=>r[0]!=null&&typeof r[0]==='number');
+  return{ch1:d.map(r=>Math.abs(parseFloat(r[2])||0)),ch2:d.map(r=>Math.abs(parseFloat(r[3])||0)),ch3:d.map(r=>Math.abs(parseFloat(r[4])||0))};
+}
+
+// ─── WEIGHTED aRMS PER RECORD ─────────────────────────────────────────────
+function weightedAPerRecord(rmsRow,channel,W){
+  const v=rmsRow[channel];
+  let ss=0;
+  for(let i=0;i<N;i++){const a=v[i]*2*Math.PI*BANDS[i];ss+=(W[i]*a)**2;}
+  return Math.sqrt(ss);
+}
+
+// ─── MAIN ANALYSIS ────────────────────────────────────────────────────────
+function runAnalysis(){
+  const loc=locData[activeTab]; if(!loc||!loc.rms||!loc.ppv)return;
+  setStatus('Computing…');
+  const times=getTimes();
+  const a8W=getA8Weighting();  // 'Wb' or 'Wm'
+  const a8VertW = a8W==='Wb' ? Wb : Wm;
+
+  // ── BS6472 weighted aRMS per record ──────────────────────────────────
+  const awBS={
+    ch1:loc.rms.map(r=>weightedAPerRecord(r,'ch1',Wb)),
+    ch2:loc.rms.map(r=>weightedAPerRecord(r,'ch2',Wd)),
+    ch3:loc.rms.map(r=>weightedAPerRecord(r,'ch3',Wd)),
+  };
+  const rmsBS={ch1:rmsAll(awBS.ch1),ch2:rmsAll(awBS.ch2),ch3:rmsAll(awBS.ch3)};
+
+  // ── HSE weighted aRMS per record ──────────────────────────────────────
+  const awHSE={
+    ch1:loc.rms.map(r=>weightedAPerRecord(r,'ch1',a8VertW)),
+    ch2:loc.rms.map(r=>weightedAPerRecord(r,'ch2',Wd)),
+    ch3:loc.rms.map(r=>weightedAPerRecord(r,'ch3',Wd)),
+  };
+  const rmsHSE={ch1:rmsAll(awHSE.ch1),ch2:rmsAll(awHSE.ch2),ch3:rmsAll(awHSE.ch3)};
+
+  // ── Wm per record (for plot only) ─────────────────────────────────────
+  const awWm = loc.rms.map(r=>weightedAPerRecord(r,'ch1',Wm));
+
+  // ── Render BS6472 aRMS cards ─────────────────────────────────────────
+  document.getElementById('armsGridBS').innerHTML=
+    [['ch1','Ch1 Z  (Wb)'],['ch2','Ch2 X  (Wd)'],['ch3','Ch3 Y  (Wd)']].map(([k,l])=>`
+    <div class="metric-card ${k}">
+      <div class="metric-label">${l}</div>
+      <div class="metric-value">${rmsBS[k].toFixed(5)}<span class="metric-unit">m/s²</span></div>
+      <div style="font-size:.67rem;color:var(--muted);margin-top:3px;font-family:'IBM Plex Mono',monospace">time-averaged RMS · ${awBS[k].length} records</div>
+    </div>`).join('');
+
+  // ── eVDV table — workshop limits (×4 residential per BS 6472-1 Table 1 note) ──
+  const chBS=[{key:'ch1',label:'Ch1 Z',thLow:.80,thMid:3.20},{key:'ch2',label:'Ch2 X',thLow:1.60,thMid:6.40},{key:'ch3',label:'Ch3 Y',thLow:1.60,thMid:6.40}];
+  let html=`<div class="res-cell hdr">Exposure</div>`+chBS.map(c=>`<div class="res-cell hdr">${c.label}</div>`).join('');
+  times.forEach((T,i)=>{
+    if(!T||T<=0)return;
+    html+=`<div class="res-cell exp-lbl">T${i+1} = ${fmtExp(T)}</div>`;
+    chBS.forEach(c=>{
+      const v=1.4*rmsBS[c.key]*Math.pow(T,0.25);
+      const cls=v<c.thLow?'flag-low':v<c.thMid?'flag-mid':'flag-high';
+      html+=`<div class="res-cell ${cls}">${v.toFixed(4)}</div>`;
+    });
+  });
+  document.getElementById('evdvGrid').innerHTML=html;
+
+  // ── HSE aRMS cards ────────────────────────────────────────────────────
+  document.getElementById('a8CardTitle').textContent=
+    `${a8W}/Wd Weighted aRMS — time-averaged over measurement period`;
+  document.getElementById('armsGridHSE').innerHTML=
+    [[`ch1`,`Ch1 Z  (${a8W})`],[`ch2`,`Ch2 X  (Wd)`],[`ch3`,`Ch3 Y  (Wd)`]].map(([k,l])=>{
+      const val=rmsHSE[k];
+      const fc=val<HSE_EAV?'var(--accent2)':val<HSE_ELV?'var(--accent4)':'var(--accent3)';
+      const ft=val<HSE_EAV?'Below EAV':val<HSE_ELV?'Above EAV':'Above ELV';
+      return`<div class="metric-card ${k}">
+        <div class="metric-label">${l}</div>
+        <div class="metric-value">${val.toFixed(5)}<span class="metric-unit">m/s²</span></div>
+        <div style="font-size:.67rem;color:${fc};margin-top:3px;font-family:'IBM Plex Mono',monospace">${ft}</div>
+      </div>`;
+    }).join('');
+
+  // ── A(8) table — same layout as eVDV: col1=exposure, col2-4=channels ─
+  const chHSE=[{key:'ch1',label:`Ch1 Z (${a8W})`},{key:'ch2',label:'Ch2 X (Wd)'},{key:'ch3',label:'Ch3 Y (Wd)'}];
+  html=`<div class="res-cell hdr">Exposure</div>`+chHSE.map(c=>`<div class="res-cell hdr">${c.label}</div>`).join('');
+  times.forEach((T,i)=>{
+    if(!T||T<=0)return;
+    html+=`<div class="res-cell exp-lbl">T${i+1} = ${fmtExp(T)}</div>`;
+    chHSE.forEach(c=>{
+      const kfac = c.key === 'ch1' ? 1.0 : 1.4;
+      const v = kfac * rmsHSE[c.key] * Math.sqrt(T / (8 * 3600));
+      const cls=v<HSE_EAV?'ok':v<HSE_ELV?'eav':'elv';
+      html+=`<div class="res-cell ${cls}">${v.toFixed(4)}</div>`;
+    });
+  });
+  document.getElementById('a8Grid').innerHTML=html;
+
+  // ── PPV table ─────────────────────────────────────────────────────────
+  let ppvHtml=`<div class="ppv-cell hdr">Channel</div><div class="ppv-cell hdr">Max</div><div class="ppv-cell hdr">P95</div><div class="ppv-cell hdr">Median</div><div class="ppv-cell hdr">Min</div>`;
+  [['Ch1 Z','ch1'],['Ch2 X','ch2'],['Ch3 Y','ch3']].forEach(([l,k])=>{
+    const d=loc.ppv[k].map(v=>v*1000);
+    const mx=Math.max(...d),p95=percentile(d,95),med=median(d),mn=Math.min(...d);
+    ppvHtml+=`<div class="ppv-cell ${k}">${l}</div>`+[mx,p95,med,mn].map(v=>`<div class="ppv-cell">${v.toFixed(3)} <span style="color:var(--muted);font-size:.67rem">mm/s</span></div>`).join('');
+  });
+  document.getElementById('ppvGrid').innerHTML=ppvHtml;
+  document.getElementById('ppvNote').style.display='block';
+
+  document.getElementById('results').style.display='block';
+  // Update plot selector options
+  const sel=document.getElementById('plotLocSel');
+  sel.value=activeTab;
+  for(let i=0;i<NUM_LOCS;i++){
+    const d=locData[i]; sel.options[i].disabled=!(d&&d.rms&&d.ppv);
+    sel.options[i].text=`Location ${i+1}${(d&&d.rms&&d.ppv)?'':' (no data)'}`;
+  }
+  renderPlots(activeTab);
+  setStatus(`Done — ${loc.rms.length} records · Location ${activeTab+1}`,'ok');
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ─── CHART RENDERING ──────────────────────────────────────────────────────
+const COPT={
+  responsive:true,animation:{duration:200},
+  plugins:{legend:{labels:{color:'#7d8590',font:{family:"'IBM Plex Mono',monospace",size:10},boxWidth:14}}},
+  scales:{
+    x:{ticks:{color:'#7d8590',font:{size:9},maxTicksLimit:20,maxRotation:0},grid:{color:'rgba(48,54,61,0.7)'}},
+    y:{ticks:{color:'#7d8590',font:{size:9}},grid:{color:'rgba(48,54,61,0.7)'}},
+  }
+};
+function destroyChart(id){if(chartRefs[id]){chartRefs[id].destroy();delete chartRefs[id];}}
+
+function renderPlots(locIdx){
+  const loc=locData[locIdx];
+  document.getElementById('plotLocInfo').textContent=(loc&&loc.rms)?`${loc.rms.length} records`:'no data';
+  if(!loc||!loc.rms||!loc.ppv) return;
+
+  const n=loc.rms.length;
+  const labels=Array.from({length:n},(_,i)=>i+1);
+  const pR=n>500?0:2, bW=n>500?1:1.5;
+
+  // Weighted a per record for all channels
+  const awWb =loc.rms.map(r=>weightedAPerRecord(r,'ch1',Wb));
+  const awWm_ =loc.rms.map(r=>weightedAPerRecord(r,'ch1',Wm));
+  const awX  =loc.rms.map(r=>weightedAPerRecord(r,'ch2',Wd));
+  const awY  =loc.rms.map(r=>weightedAPerRecord(r,'ch3',Wd));
+
+  // Time-averaged RMS (flat line)
+  const rmsWb=rmsAll(awWb); const rmsWm=rmsAll(awWm_); const rmsX=rmsAll(awX); const rmsY=rmsAll(awY);
+  const flatWb=Array(n).fill(rmsWb); const flatWm=Array(n).fill(rmsWm);
+  const flatX=Array(n).fill(rmsX);   const flatY=Array(n).fill(rmsY);
+
+  // CHART 1 — Weighted acceleration
+  destroyChart('chartArms');
+  chartRefs['chartArms']=new Chart(document.getElementById('chartArms'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Ch1 Z · Wb',data:awWb,borderColor:'#58a6ff',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'Ch1 Z · Wm',data:awWm_,borderColor:'#e879f9',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'Ch2 X · Wd',data:awX,borderColor:'#3fb950',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'Ch3 Y · Wd',data:awY,borderColor:'#d2a679',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'RMS (Wb)',data:flatWb,borderColor:'#58a6ff',backgroundColor:'transparent',pointRadius:0,borderWidth:1.5,borderDash:[4,3]},
+      {label:'RMS (Wm)',data:flatWm,borderColor:'#e879f9',backgroundColor:'transparent',pointRadius:0,borderWidth:1.5,borderDash:[4,3]},
+      {label:'RMS (X·Wd)',data:flatX,borderColor:'#3fb950',backgroundColor:'transparent',pointRadius:0,borderWidth:1.5,borderDash:[4,3]},
+      {label:'RMS (Y·Wd)',data:flatY,borderColor:'#d2a679',backgroundColor:'transparent',pointRadius:0,borderWidth:1.5,borderDash:[4,3]},
+    ]},
+    options:{...COPT,scales:{...COPT.scales,
+      x:{...COPT.scales.x,title:{display:true,text:'Record #',color:'#7d8590',font:{size:10}}},
+      y:{...COPT.scales.y,title:{display:true,text:'aW (m/s²)',color:'#7d8590',font:{size:10}}},
+    }}
+  });
+
+  // CHART 2 — PPV
+  const ppvCh1=loc.ppv.ch1.map(v=>v*1000);
+  const ppvCh2=loc.ppv.ch2.map(v=>v*1000);
+  const ppvCh3=loc.ppv.ch3.map(v=>v*1000);
+  destroyChart('chartPpv');
+  chartRefs['chartPpv']=new Chart(document.getElementById('chartPpv'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Ch1 Z',data:ppvCh1,borderColor:'#58a6ff',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'Ch2 X',data:ppvCh2,borderColor:'#3fb950',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+      {label:'Ch3 Y',data:ppvCh3,borderColor:'#d2a679',backgroundColor:'transparent',pointRadius:pR,borderWidth:bW},
+    ]},
+    options:{...COPT,scales:{...COPT.scales,
+      x:{...COPT.scales.x,title:{display:true,text:'Record #',color:'#7d8590',font:{size:10}}},
+      y:{...COPT.scales.y,title:{display:true,text:'PPV (mm/s)',color:'#7d8590',font:{size:10}}},
+    }}
+  });
+
+  // CHART 3 — Weighting filters (from tabulated standard values, redrawn when variant changes)
+  if(!chartRefs['chartWeights']){
+    const bLbls=BANDS.map(f=>f+'');
+    const vLabel = getWbWdVariant()==='asym' ? 'asymptotic (design approx)' : 'theoretical (band-limited)';
+    chartRefs['chartWeights']=new Chart(document.getElementById('chartWeights'),{
+      type:'line',
+      data:{labels:bLbls,datasets:[
+        {label:`Wb — BS 6841:1987 Table 3 vertical [${vLabel}]`,data:Wb,borderColor:'#58a6ff',backgroundColor:'transparent',pointRadius:3,borderWidth:2},
+        {label:`Wd — BS 6841:1987 Table 3 horizontal [${vLabel}]`,data:Wd,borderColor:'#3fb950',backgroundColor:'transparent',pointRadius:3,borderWidth:2},
+        {label:'Wm — ISO 2631-2:2003 Table A.1 (all directions)',data:Wm,borderColor:'#e879f9',backgroundColor:'transparent',pointRadius:3,borderWidth:2},
+      ]},
+      options:{...COPT,scales:{...COPT.scales,
+        x:{...COPT.scales.x,title:{display:true,text:'1/3-Octave Band Centre Frequency (Hz)',color:'#7d8590',font:{size:10}}},
+        y:{...COPT.scales.y,title:{display:true,text:'Weighting factor',color:'#7d8590',font:{size:10}},min:0,max:1.1},
+      }}
+    });
+  }
+}
+
+// ─── DRAG & DROP ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.drop-zone').forEach(zone=>{
+    zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over');});
+    zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
+    zone.addEventListener('drop',e=>{
+      e.preventDefault();zone.classList.remove('drag-over');
+      const inp=zone.querySelector('input');const dt=new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);inp.files=dt.files;
+      inp.dispatchEvent(new Event('change'));
+    });
+  });
+});
+</script>
+</body>
+</html>
